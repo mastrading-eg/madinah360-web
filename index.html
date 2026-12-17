@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>امشي في شوارع المدينة المنورة</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b0b0d;color:#fff;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Naskh Arabic","Droid Arabic Naskh",sans-serif;
+    user-select:none;-webkit-user-select:none;touch-action:none}
+  #stage{position:absolute;inset:0;overflow:hidden;background:#111}
+  canvas.layer{position:absolute;inset:0;width:100%;height:100%;display:block;transition:opacity .18s linear}
+  #dash{position:absolute;left:0;right:0;bottom:0;width:100%;display:block;pointer-events:none;
+        transform:translateZ(0);will-change:opacity}
+  body.ext #dash{display:none}
+  #hud{position:absolute;inset:0;pointer-events:none}
+  .bar{position:absolute;left:0;right:0;display:flex;align-items:center;gap:8px;padding:10px 12px}
+  #top{top:0;gap:6px;background:linear-gradient(to bottom,rgba(0,0,0,.66),rgba(0,0,0,0));padding-top:calc(8px + env(safe-area-inset-top))}
+  #bot{bottom:0;background:linear-gradient(to top,rgba(0,0,0,.5),rgba(0,0,0,0));padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .title{font-size:12.5px;max-width:46vw;font-weight:700;line-height:1.25;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  .title small{display:block;font-size:10.5px;font-weight:400;opacity:.8;letter-spacing:.3px}
+  .spacer{flex:1}
+  .btn{pointer-events:auto;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;
+    border-radius:11px;padding:7px 10px;font-size:12px;font-weight:600;white-space:nowrap;backdrop-filter:blur(6px)}
+  .btn:active{background:rgba(255,255,255,.3)}
+  #nav{display:flex;gap:12px;align-items:center;pointer-events:auto}
+  .navbtn{width:62px;height:62px;border-radius:50%;background:rgba(20,20,24,.5);border:1px solid rgba(255,255,255,.3);
+    color:#fff;font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px)}
+  .navbtn.on{background:rgba(46,168,255,.75);border-color:#8ecbff}
+  .navbtn:active{background:rgba(255,255,255,.25)}
+  #counter{position:absolute;bottom:calc(262px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    background:rgba(0,0,0,.5);border-radius:20px;padding:5px 12px;font-size:12px;direction:ltr;font-variant-numeric:tabular-nums}
+  #mapwrap{position:absolute;top:calc(58px + env(safe-area-inset-top));left:10px;width:104px;height:104px;
+    border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.3);background:rgba(10,12,16,.72)}
+  #map{width:100%;height:100%;display:block}
+  #credits{position:absolute;inset:0;background:rgba(8,8,10,.95);padding:18px;overflow:auto;display:none;pointer-events:auto}
+  #credits h2{font-size:15px;margin-bottom:10px}
+  #credits p{font-size:12.5px;line-height:1.75;opacity:.9;margin-bottom:8px}
+  #credits a{color:#8ecbff}
+  #credits .close{position:absolute;top:12px;left:12px}
+
+  #start,#result{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,#16233a,#07080b 70%)}
+  #result{display:none;background:rgba(6,8,12,.96)}
+  #start h1{font-size:22px;font-weight:800;line-height:1.35}
+  #start p{font-size:13px;opacity:.75;line-height:1.7;max-width:32ch}
+  .bigbtn{pointer-events:auto;background:#2ea8ff;color:#04121f;border:none;border-radius:16px;padding:14px 34px;
+    font-size:17px;font-weight:800;box-shadow:0 6px 22px rgba(46,168,255,.35)}
+  .bigbtn:active{transform:scale(.97)}
+  #badge{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(40% + env(safe-area-inset-bottom));
+    display:none;align-items:center;gap:8px;background:rgba(46,168,255,.92);color:#04121f;font-weight:800;
+    border-radius:22px;padding:8px 16px;font-size:13.5px;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+  #badge .dot{width:10px;height:10px;border-radius:50%;background:#04121f;animation:pulse 1s infinite alternate}
+  @keyframes pulse{from{opacity:.35}to{opacity:1}}
+  #timer{position:absolute;top:calc(58px + env(safe-area-inset-top));right:10px;background:rgba(0,0,0,.55);
+    border-radius:12px;padding:6px 12px;font-size:13px;font-weight:700;direction:ltr;font-variant-numeric:tabular-nums}
+  #score{position:absolute;top:calc(96px + env(safe-area-inset-top));right:10px;background:rgba(46,168,255,.22);
+    border:1px solid rgba(46,168,255,.5);border-radius:12px;padding:5px 11px;font-size:12.5px;font-weight:700}
+  .row{display:flex;justify-content:space-between;gap:26px;font-size:14px;min-width:210px;
+    border-bottom:1px solid rgba(255,255,255,.12);padding:7px 0}
+  .row b{font-variant-numeric:tabular-nums}
+
+  #bot{align-items:flex-end}
+  #controls{display:flex;align-items:flex-end;gap:14px;width:100%;pointer-events:auto}
+  #wheelWrap{width:132px;height:132px;flex:0 0 auto;margin:0 auto;filter:drop-shadow(0 4px 10px rgba(0,0,0,.55));
+    touch-action:none}
+  #wheel{transform:rotate(0deg);transition:transform .06s linear}
+  .pedal{flex:0 0 auto;width:78px;height:104px;border-radius:16px 16px 12px 12px;position:relative;
+    background:linear-gradient(160deg,#3a3d44,#1b1d22 55%,#14161a);border:1px solid rgba(255,255,255,.22);
+    box-shadow:inset 0 -6px 14px rgba(0,0,0,.6),0 4px 12px rgba(0,0,0,.5);
+    display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px;overflow:hidden}
+  .pedal:after{content:'';position:absolute;inset:9px 11px 26px;border-radius:9px;
+    background:repeating-linear-gradient(180deg,rgba(255,255,255,.16) 0 3px,rgba(0,0,0,.28) 3px 9px)}
+  .pedal span{position:relative;z-index:2;font-size:10.5px;font-weight:700;letter-spacing:.5px;opacity:.85}
+  .pedal.on{transform:translateY(3px) scale(.97);border-color:#8ecbff;box-shadow:inset 0 -3px 8px rgba(0,0,0,.6),0 0 16px rgba(46,168,255,.45)}
+  .pedal.gas.on{background:linear-gradient(160deg,#2e6b3d,#1a3f25)}
+  .pedal.brake.on{background:linear-gradient(160deg,#7a2230,#43111a)}
+  #speedo{position:absolute;bottom:calc(150px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    width:86px;height:86px;filter:drop-shadow(0 3px 8px rgba(0,0,0,.6));pointer-events:none}
+  #spNum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    flex-direction:column;font-size:26px;font-weight:800;direction:ltr;font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 4px rgba(0,0,0,.8);line-height:1}
+  #spNum small{font-size:9px;font-weight:700;opacity:.7;margin-top:3px}
+  #load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0b0b0d;
+    font-size:13px;opacity:1;transition:opacity .4s}
+</style>
+</head>
+<body class="ext">
+<div id="stage">
+  <canvas class="layer" id="cA"></canvas>
+  <canvas class="layer" id="cB" style="opacity:0"></canvas>
+  <img id="dash" src="dash.webp" alt="">
+</div>
+<div id="hud">
+  <div class="bar" id="top">
+    <div class="title">امشي في شوارع المدينة المنورة
+      <small>WALK THE STREETS OF MADINAH &middot; 360&deg;</small></div>
+    <div class="spacer"></div>
+    <button class="btn" id="btnView">تابلوه</button>
+    <button class="btn" id="btnCredits">&#169; الحقوق</button>
+  </div>
+  <div id="mapwrap"><canvas id="map" width="208" height="208"></canvas></div>
+  <div id="counter">—</div>
+  <div class="bar" id="bot">
+    <div id="controls">
+      <div class="pedal brake" id="brake"><span>فرامل</span></div>
+      <div id="wheelWrap">
+        <svg id="wheel" viewBox="0 0 100 100" width="100%" height="100%">
+          <circle cx="50" cy="50" r="43" fill="none" stroke="#26262b" stroke-width="13"/>
+          <circle cx="50" cy="50" r="43" fill="none" stroke="#3d3d45" stroke-width="7"/>
+          <path d="M50 50 L50 7" stroke="#33333a" stroke-width="11" stroke-linecap="round"/>
+          <path d="M50 50 L15 71" stroke="#33333a" stroke-width="11" stroke-linecap="round"/>
+          <path d="M50 50 L85 71" stroke="#33333a" stroke-width="11" stroke-linecap="round"/>
+          <circle cx="50" cy="50" r="15" fill="#2c2c33"/>
+          <circle cx="50" cy="50" r="15" fill="none" stroke="#4a4a54" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="pedal gas" id="gas"><span>بنزين</span></div>
+    </div>
+  </div>
+</div>
+<div id="credits">
+  <button class="btn close" id="btnCloseCredits">رجوع</button>
+  <h2>مصادر الصور وحقوقها</h2>
+  <p>صور الشوارع بانورامية ٣٦٠ حقيقية من <b>Mapillary</b>، مصوّرة في شوارع وميادين حول المسجد النبوي بالمدينة المنورة في يناير ٢٠٢٦.</p>
+  <p>المصوّر: <b id="crPhotog">—</b><br>الترخيص: <b>CC BY-SA 4.0</b> — <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">نص الترخيص</a></p>
+  <p>الصور مقدّمة من Mapillary (mapillary.com) ومصوّريها، ومستخدمة بنسبة الفضل كما يشترط الترخيص. أي إعادة استخدام أو تعديل لازم يبقى تحت نفس الترخيص CC BY-SA 4.0.</p>
+  <p>صورة التابلوه الداخلي: <b>Gfp-kia-optima-steering-wheel</b> من Wikimedia Commons — ملكية عامة (Public Domain)، من goodfreephotos.com، وعدّلناها بقصّها وشفافية حافتها العلوية.</p>
+  <p>صوت الموتور وصوت الرياح: نغمات مولّدة داخل المشروع (ليست عيّنات مسجّلة من أي مصدر).</p>
+  <p id="crStop" style="opacity:.7;font-size:11.5px"></p>
+</div>
+
+<div id="timer">00:00</div>
+<div id="score">0 نقطة</div>
+<div id="speedo">
+  <svg viewBox="0 0 100 100" width="86" height="86">
+    <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.13)" stroke-width="9"
+      stroke-dasharray="198 264" transform="rotate(135 50 50)" stroke-linecap="round"/>
+    <circle id="spArc" cx="50" cy="50" r="42" fill="none" stroke="#2ea8ff" stroke-width="9"
+      stroke-dasharray="0 264" transform="rotate(135 50 50)" stroke-linecap="round"/>
+  </svg>
+  <div id="spNum">0<small>كم/س</small></div>
+</div>
+<div id="badge"><span class="dot"></span><span id="badgeTxt">محطة</span></div>
+<div id="start">
+  <h1>امشي في شوارع المدينة المنورة</h1>
+  <p>جولة ٣٦٠ حقيقية حول المسجد النبوي. اجمع المحطات على المسار بأسرع وقت.<br>دوس بنزين تمشي، سيبها تقف، الفرامل توقفك، والدركسيون يلف نظرك.</p>
+  <button class="bigbtn" id="btnStart">ابدأ</button>
+</div>
+<div id="result">
+  <h1 style="font-size:20px">خلصت الجولة</h1>
+  <div class="row"><span>المحطات</span><b id="rStations">0 / 0</b></div>
+  <div class="row"><span>الوقت</span><b id="rTime">00:00</b></div>
+  <div class="row"><span>نقاط المحطات</span><b id="rBase">0</b></div>
+  <div class="row"><span>مكافأة السرعة</span><b id="rBonus">0</b></div>
+  <div class="row"><span>المجموع</span><b id="rTotal">0</b></div>
+  <button class="bigbtn" id="btnAgain" style="margin-top:8px">من جديد</button>
+</div>
+<div id="load">جاري تحميل الصور…</div>
+<script>
+const STOPS = [{"n": 0, "lat": 24.45995, "lon": 39.62205, "cum": 0.0, "yaw": -23.4, "ty": -11.7, "c": "mahmoud12"}, {"n": 1, "lat": 24.46025, "lon": 39.62175, "cum": 45.2, "yaw": -11.7, "ty": -1.9, "c": "mahmoud12"}, {"n": 2, "lat": 24.46056, "lon": 39.62141, "cum": 93.5, "yaw": -10.9, "ty": -0.8, "c": "mahmoud12"}, {"n": 3, "lat": 24.4606, "lon": 39.62102, "cum": 133.6, "yaw": -100.8, "ty": 134.7, "c": "mahmoud12"}, {"n": 4, "lat": 24.46085, "lon": 39.62109, "cum": 162.9, "yaw": -11.0, "ty": -2.8, "c": "mahmoud12"}, {"n": 5, "lat": 24.4613, "lon": 39.62068, "cum": 228.0, "yaw": 58.3, "ty": 64.6, "c": "mahmoud12"}, {"n": 6, "lat": 24.46158, "lon": 39.62033, "cum": 275.0, "yaw": -16.7, "ty": -166.7, "c": "mahmoud12"}, {"n": 7, "lat": 24.46173, "lon": 39.62006, "cum": 307.0, "yaw": -9.6, "ty": 3.3, "c": "mahmoud12"}, {"n": 8, "lat": 24.46205, "lon": 39.61973, "cum": 355.3, "yaw": -12.5, "ty": 5.5, "c": "mahmoud12"}, {"n": 9, "lat": 24.46239, "lon": 39.61943, "cum": 403.9, "yaw": -19.5, "ty": 3.0, "c": "mahmoud12"}, {"n": 10, "lat": 24.46276, "lon": 39.61915, "cum": 453.0, "yaw": -21.3, "ty": -139.6, "c": "mahmoud12"}, {"n": 11, "lat": 24.46281, "lon": 39.61868, "cum": 500.9, "yaw": 44.2, "ty": -73.5, "c": "mahmoud12"}, {"n": 12, "lat": 24.4627, "lon": 39.61823, "cum": 548.3, "yaw": 57.0, "ty": -60.4, "c": "mahmoud12"}, {"n": 13, "lat": 24.46258, "lon": 39.6178, "cum": 594.1, "yaw": 62.9, "ty": -52.3, "c": "mahmoud12"}, {"n": 14, "lat": 24.46214, "lon": 39.6177, "cum": 643.7, "yaw": 157.7, "ty": 27.8, "c": "mahmoud12"}, {"n": 15, "lat": 24.46176, "lon": 39.61786, "cum": 689.5, "yaw": 155.8, "ty": -159.6, "c": "mahmoud12"}, {"n": 16, "lat": 24.46138, "lon": 39.61805, "cum": 735.1, "yaw": 157.8, "ty": -179.6, "c": "mahmoud12"}, {"n": 17, "lat": 24.46111, "lon": 39.6177, "cum": 781.7, "yaw": -150.1, "ty": 174.6, "c": "mahmoud12"}, {"n": 18, "lat": 24.46118, "lon": 39.61725, "cum": 827.6, "yaw": -151.5, "ty": 173.8, "c": "mahmoud12"}, {"n": 19, "lat": 24.46127, "lon": 39.6168, "cum": 874.9, "yaw": -107.1, "ty": 165.7, "c": "mahmoud12"}, {"n": 20, "lat": 24.46101, "lon": 39.61643, "cum": 922.4, "yaw": -86.1, "ty": -175.2, "c": "mahmoud12"}, {"n": 21, "lat": 24.46074, "lon": 39.61605, "cum": 970.2, "yaw": -97.3, "ty": 119.3, "c": "mahmoud12"}, {"n": 22, "lat": 24.46063, "lon": 39.61563, "cum": 1015.5, "yaw": -105.7, "ty": 107.3, "c": "mahmoud12"}, {"n": 23, "lat": 24.46054, "lon": 39.61518, "cum": 1062.1, "yaw": -118.0, "ty": 96.9, "c": "mahmoud12"}, {"n": 24, "lat": 24.46057, "lon": 39.61473, "cum": 1107.4, "yaw": -126.2, "ty": 84.8, "c": "mahmoud12"}, {"n": 25, "lat": 24.46016, "lon": 39.61461, "cum": 1154.0, "yaw": -25.1, "ty": 171.5, "c": "mahmoud12"}, {"n": 26, "lat": 24.45975, "lon": 39.61466, "cum": 1199.3, "yaw": -3.9, "ty": 13.1, "c": "mahmoud12"}, {"n": 27, "lat": 24.45934, "lon": 39.61483, "cum": 1247.6, "yaw": -2.9, "ty": 16.2, "c": "mahmoud12"}, {"n": 28, "lat": 24.45896, "lon": 39.61501, "cum": 1294.0, "yaw": 6.0, "ty": 7.1, "c": "mahmoud12"}, {"n": 29, "lat": 24.45858, "lon": 39.61529, "cum": 1344.8, "yaw": 13.6, "ty": 34.7, "c": "mahmoud12"}, {"n": 30, "lat": 24.45826, "lon": 39.61559, "cum": 1391.7, "yaw": 31.0, "ty": 14.1, "c": "mahmoud12"}, {"n": 31, "lat": 24.458, "lon": 39.61598, "cum": 1440.2, "yaw": 26.9, "ty": 45.8, "c": "mahmoud12"}, {"n": 32, "lat": 24.45806, "lon": 39.61493, "cum": 1546.9, "yaw": 29.1, "ty": 0.7, "c": "mahmoud12"}, {"n": 33, "lat": 24.45833, "lon": 39.61458, "cum": 1593.3, "yaw": 30.1, "ty": -3.4, "c": "mahmoud12"}, {"n": 34, "lat": 24.45861, "lon": 39.61418, "cum": 1643.6, "yaw": 36.5, "ty": -1.9, "c": "mahmoud12"}, {"n": 35, "lat": 24.45884, "lon": 39.6138, "cum": 1690.2, "yaw": 41.3, "ty": 3.4, "c": "mahmoud12"}, {"n": 36, "lat": 24.45911, "lon": 39.61339, "cum": 1741.8, "yaw": 11.9, "ty": 12.0, "c": "mahmoud12"}, {"n": 37, "lat": 24.45953, "lon": 39.61327, "cum": 1789.7, "yaw": -14.1, "ty": -5.0, "c": "mahmoud12"}, {"n": 38, "lat": 24.45994, "lon": 39.61322, "cum": 1834.8, "yaw": -12.5, "ty": -1.3, "c": "mahmoud12"}, {"n": 39, "lat": 24.46039, "lon": 39.61319, "cum": 1885.8, "yaw": -8.8, "ty": -173.7, "c": "mahmoud12"}, {"n": 40, "lat": 24.46104, "lon": 39.6111, "cum": 2109.1, "yaw": 22.4, "ty": 0.6, "c": "mahmoud12"}, {"n": 41, "lat": 24.46123, "lon": 39.61081, "cum": 2145.1, "yaw": -172.5, "ty": 130.8, "c": "mahmoud12"}, {"n": 42, "lat": 24.46144, "lon": 39.61093, "cum": 2171.5, "yaw": 20.4, "ty": -11.6, "c": "mahmoud12"}, {"n": 43, "lat": 24.46154, "lon": 39.61065, "cum": 2202.1, "yaw": -134.4, "ty": -174.5, "c": "mahmoud12"}, {"n": 44, "lat": 24.4618, "lon": 39.6107, "cum": 2231.6, "yaw": 33.8, "ty": -11.1, "c": "mahmoud12"}, {"n": 45, "lat": 24.46182, "lon": 39.61042, "cum": 2259.4, "yaw": -147.0, "ty": 159.3, "c": "mahmoud12"}, {"n": 46, "lat": 24.46212, "lon": 39.6104, "cum": 2292.1, "yaw": 57.1, "ty": -11.4, "c": "mahmoud12"}, {"n": 47, "lat": 24.46237, "lon": 39.6099, "cum": 2349.2, "yaw": -142.0, "ty": -14.4, "c": "mahmoud12"}, {"n": 48, "lat": 24.4625, "lon": 39.60963, "cum": 2380.7, "yaw": -117.8, "ty": 173.8, "c": "mahmoud12"}, {"n": 49, "lat": 24.4628, "lon": 39.6092, "cum": 2435.8, "yaw": -113.6, "ty": 1.5, "c": "mahmoud12"}, {"n": 50, "lat": 24.46238, "lon": 39.60908, "cum": 2484.6, "yaw": 21.0, "ty": -15.3, "c": "mahmoud12"}, {"n": 51, "lat": 24.46333, "lon": 39.60927, "cum": 2591.5, "yaw": 23.4, "ty": 145.3, "c": "mahmoud12"}, {"n": 52, "lat": 24.46355, "lon": 39.60921, "cum": 2617.0, "yaw": 51.4, "ty": -2.4, "c": "mahmoud12"}, {"n": 53, "lat": 24.46362, "lon": 39.60878, "cum": 2662.2, "yaw": -113.1, "ty": -179.6, "c": "mahmoud12"}, {"n": 54, "lat": 24.46393, "lon": 39.60899, "cum": 2702.8, "yaw": 40.5, "ty": 4.1, "c": "mahmoud12"}, {"n": 55, "lat": 24.46414, "lon": 39.60939, "cum": 2749.8, "yaw": -69.3, "ty": -97.5, "c": "mahmoud12"}, {"n": 56, "lat": 24.46444, "lon": 39.60971, "cum": 2796.1, "yaw": 25.9, "ty": -176.8, "c": "mahmoud12"}, {"n": 57, "lat": 24.46473, "lon": 39.60938, "cum": 2842.0, "yaw": 130.8, "ty": -74.3, "c": "mahmoud12"}, {"n": 58, "lat": 24.46473, "lon": 39.6089, "cum": 2890.7, "yaw": 128.1, "ty": -85.1, "c": "mahmoud12"}, {"n": 59, "lat": 24.46474, "lon": 39.60844, "cum": 2937.3, "yaw": 128.6, "ty": -74.8, "c": "mahmoud12"}, {"n": 60, "lat": 24.46437, "lon": 39.60849, "cum": 2979.2, "yaw": 74.3, "ty": 179.3, "c": "mahmoud12"}, {"n": 61, "lat": 24.4643, "lon": 39.60825, "cum": 3004.1, "yaw": -95.4, "ty": -147.8, "c": "mahmoud12"}, {"n": 62, "lat": 24.46396, "lon": 39.60851, "cum": 3049.9, "yaw": -106.5, "ty": -147.2, "c": "mahmoud12"}, {"n": 63, "lat": 24.46465, "lon": 39.60793, "cum": 3146.3, "yaw": -88.3, "ty": -147.4, "c": "mahmoud12"}, {"n": 64, "lat": 24.46502, "lon": 39.60811, "cum": 3191.4, "yaw": 79.1, "ty": -128.6, "c": "mahmoud12"}, {"n": 65, "lat": 24.46512, "lon": 39.60783, "cum": 3221.4, "yaw": 167.9, "ty": -103.7, "c": "mahmoud12"}, {"n": 66, "lat": 24.4634, "lon": 39.60967, "cum": 3487.6, "yaw": 111.6, "ty": 73.6, "c": "mahmoud12"}, {"n": 67, "lat": 24.46342, "lon": 39.61013, "cum": 3533.9, "yaw": 100.1, "ty": 66.4, "c": "mahmoud12"}, {"n": 68, "lat": 24.46339, "lon": 39.61059, "cum": 3581.0, "yaw": 89.3, "ty": 74.7, "c": "mahmoud12"}, {"n": 69, "lat": 24.46376, "lon": 39.61054, "cum": 3622.2, "yaw": 25.0, "ty": -115.8, "c": "mahmoud12"}, {"n": 70, "lat": 24.46417, "lon": 39.61063, "cum": 3668.6, "yaw": -107.0, "ty": 67.7, "c": "mahmoud12"}, {"n": 71, "lat": 24.46415, "lon": 39.6111, "cum": 3715.7, "yaw": -96.5, "ty": 86.7, "c": "mahmoud12"}, {"n": 72, "lat": 24.46416, "lon": 39.61155, "cum": 3761.4, "yaw": -92.8, "ty": 97.5, "c": "mahmoud12"}, {"n": 73, "lat": 24.46416, "lon": 39.61203, "cum": 3809.8, "yaw": -107.7, "ty": 92.3, "c": "mahmoud12"}, {"n": 74, "lat": 24.46377, "lon": 39.6122, "cum": 3856.4, "yaw": 137.7, "ty": 131.6, "c": "mahmoud12"}, {"n": 75, "lat": 24.4638, "lon": 39.6125, "cum": 3887.0, "yaw": -111.7, "ty": 99.9, "c": "mahmoud12"}, {"n": 76, "lat": 24.46378, "lon": 39.61297, "cum": 3934.4, "yaw": -122.5, "ty": -100.0, "c": "mahmoud12"}, {"n": 77, "lat": 24.46377, "lon": 39.61343, "cum": 3981.1, "yaw": -122.3, "ty": -93.6, "c": "mahmoud12"}, {"n": 78, "lat": 24.46393, "lon": 39.61378, "cum": 4021.2, "yaw": 140.7, "ty": 177.2, "c": "mahmoud12"}, {"n": 79, "lat": 24.46352, "lon": 39.61374, "cum": 4067.1, "yaw": 139.1, "ty": 13.6, "c": "mahmoud12"}, {"n": 80, "lat": 24.46325, "lon": 39.61362, "cum": 4099.6, "yaw": 58.4, "ty": 70.1, "c": "mahmoud12"}, {"n": 81, "lat": 24.4633, "lon": 39.61332, "cum": 4130.8, "yaw": 64.3, "ty": 57.6, "c": "mahmoud12"}, {"n": 82, "lat": 24.4633, "lon": 39.61287, "cum": 4176.2, "yaw": 61.9, "ty": 68.6, "c": "mahmoud12"}, {"n": 83, "lat": 24.46336, "lon": 39.61241, "cum": 4223.6, "yaw": 64.8, "ty": 56.6, "c": "mahmoud12"}, {"n": 84, "lat": 24.46338, "lon": 39.61196, "cum": 4269.3, "yaw": 78.4, "ty": 64.1, "c": "mahmoud12"}, {"n": 85, "lat": 24.46338, "lon": 39.61151, "cum": 4314.9, "yaw": 83.3, "ty": 62.9, "c": "mahmoud12"}, {"n": 86, "lat": 24.46339, "lon": 39.61105, "cum": 4361.7, "yaw": 88.0, "ty": 61.4, "c": "mahmoud12"}, {"n": 87, "lat": 24.46426, "lon": 39.61258, "cum": 4544.0, "yaw": -47.6, "ty": 165.6, "c": "mahmoud12"}, {"n": 88, "lat": 24.46456, "lon": 39.61291, "cum": 4591.7, "yaw": -124.1, "ty": 89.5, "c": "mahmoud12"}, {"n": 89, "lat": 24.46456, "lon": 39.61338, "cum": 4639.6, "yaw": -132.8, "ty": 88.1, "c": "mahmoud12"}, {"n": 90, "lat": 24.46435, "lon": 39.61378, "cum": 4685.8, "yaw": 135.4, "ty": -1.4, "c": "mahmoud12"}, {"n": 91, "lat": 24.46324, "lon": 39.61407, "cum": 4811.9, "yaw": 52.7, "ty": 66.5, "c": "mahmoud12"}, {"n": 92, "lat": 24.46322, "lon": 39.61451, "cum": 4857.5, "yaw": 49.0, "ty": 0.3, "c": "mahmoud12"}, {"n": 93, "lat": 24.46323, "lon": 39.615, "cum": 4906.2, "yaw": 53.0, "ty": 4.6, "c": "mahmoud12"}, {"n": 94, "lat": 24.46325, "lon": 39.61545, "cum": 4952.3, "yaw": 45.8, "ty": -2.8, "c": "mahmoud12"}, {"n": 95, "lat": 24.46326, "lon": 39.6159, "cum": 4998.1, "yaw": 42.5, "ty": -0.6, "c": "mahmoud12"}, {"n": 96, "lat": 24.46326, "lon": 39.61635, "cum": 5043.1, "yaw": 39.7, "ty": 0.0, "c": "mahmoud12"}, {"n": 97, "lat": 24.46318, "lon": 39.61681, "cum": 5091.4, "yaw": 38.1, "ty": 11.7, "c": "mahmoud12"}, {"n": 98, "lat": 24.46098, "lon": 39.61828, "cum": 5376.7, "yaw": 161.3, "ty": -153.5, "c": "mahmoud12"}, {"n": 99, "lat": 24.4606, "lon": 39.61849, "cum": 5423.4, "yaw": 163.6, "ty": -178.4, "c": "mahmoud12"}, {"n": 100, "lat": 24.46024, "lon": 39.61872, "cum": 5470.2, "yaw": 166.3, "ty": -149.5, "c": "mahmoud12"}, {"n": 101, "lat": 24.45993, "lon": 39.61896, "cum": 5511.4, "yaw": 169.5, "ty": 179.1, "c": "mahmoud12"}, {"n": 102, "lat": 24.45972, "lon": 39.61872, "cum": 5545.2, "yaw": -80.4, "ty": 153.6, "c": "mahmoud12"}, {"n": 103, "lat": 24.45967, "lon": 39.61917, "cum": 5590.9, "yaw": 169.0, "ty": 61.2, "c": "mahmoud12"}, {"n": 104, "lat": 24.45935, "lon": 39.61948, "cum": 5638.7, "yaw": 165.6, "ty": 168.9, "c": "mahmoud12"}, {"n": 105, "lat": 24.45904, "lon": 39.61978, "cum": 5685.1, "yaw": 169.8, "ty": 172.3, "c": "mahmoud12"}, {"n": 106, "lat": 24.45861, "lon": 39.62016, "cum": 5745.8, "yaw": 106.5, "ty": 111.3, "c": "mahmoud12"}, {"n": 107, "lat": 24.45879, "lon": 39.62056, "cum": 5791.0, "yaw": 51.2, "ty": 93.1, "c": "mahmoud12"}, {"n": 108, "lat": 24.45896, "lon": 39.62097, "cum": 5836.8, "yaw": 134.0, "ty": 177.8, "c": "mahmoud12"}, {"n": 109, "lat": 24.45937, "lon": 39.62094, "cum": 5882.9, "yaw": 144.5, "ty": -173.3, "c": "mahmoud12"}, {"n": 110, "lat": 24.45981, "lon": 39.62089, "cum": 5931.5, "yaw": 136.6, "ty": -177.1, "c": "mahmoud12"}, {"n": 111, "lat": 24.46022, "lon": 39.62085, "cum": 5976.5, "yaw": 114.4, "ty": -12.1, "c": "mahmoud12"}, {"n": 112, "lat": 24.46044, "lon": 39.62059, "cum": 6013.0, "yaw": -84.9, "ty": 148.1, "c": "mahmoud12"}, {"n": 113, "lat": 24.46004, "lon": 39.62047, "cum": 6058.6, "yaw": -57.8, "ty": 172.5, "c": "mahmoud12"}, {"n": 114, "lat": 24.45961, "lon": 39.62044, "cum": 6106.1, "yaw": -36.4, "ty": -165.3, "c": "mahmoud12"}, {"n": 115, "lat": 24.4592, "lon": 39.62046, "cum": 6152.1, "yaw": -23.0, "ty": 20.8, "c": "mahmoud12"}, {"n": 116, "lat": 24.45835, "lon": 39.6208, "cum": 6252.5, "yaw": -115.8, "ty": -76.0, "c": "mahmoud12"}, {"n": 117, "lat": 24.45825, "lon": 39.62037, "cum": 6297.6, "yaw": 167.3, "ty": -177.1, "c": "mahmoud12"}, {"n": 118, "lat": 24.45846, "lon": 39.62123, "cum": 6388.3, "yaw": -114.4, "ty": -72.9, "c": "mahmoud12"}, {"n": 119, "lat": 24.45824, "lon": 39.62162, "cum": 6435.0, "yaw": 150.5, "ty": 139.5, "c": "mahmoud12"}, {"n": 120, "lat": 24.45844, "lon": 39.62203, "cum": 6481.7, "yaw": -106.5, "ty": -176.0, "c": "mahmoud12"}, {"n": 121, "lat": 24.45917, "lon": 39.61896, "cum": 6803.0, "yaw": 93.9, "ty": 135.8, "c": "mahmoud12"}, {"n": 122, "lat": 24.4589, "lon": 39.61872, "cum": 6841.5, "yaw": -40.1, "ty": -0.2, "c": "mahmoud12"}, {"n": 123, "lat": 24.45853, "lon": 39.61847, "cum": 6889.8, "yaw": 110.1, "ty": 146.3, "c": "mahmoud12"}, {"n": 124, "lat": 24.45819, "lon": 39.61819, "cum": 6935.9, "yaw": 109.5, "ty": 143.7, "c": "mahmoud12"}, {"n": 125, "lat": 24.45841, "lon": 39.61761, "cum": 6999.4, "yaw": -75.9, "ty": 172.4, "c": "mahmoud12"}, {"n": 126, "lat": 24.45874, "lon": 39.61788, "cum": 7045.5, "yaw": -76.4, "ty": 177.0, "c": "mahmoud12"}, {"n": 127, "lat": 24.45907, "lon": 39.61816, "cum": 7091.5, "yaw": -77.4, "ty": 179.5, "c": "mahmoud12"}, {"n": 128, "lat": 24.45939, "lon": 39.61844, "cum": 7136.9, "yaw": -78.2, "ty": 153.2, "c": "mahmoud12"}, {"n": 129, "lat": 24.45806, "lon": 39.61735, "cum": 7321.2, "yaw": -69.5, "ty": 28.9, "c": "mahmoud12"}, {"n": 130, "lat": 24.45829, "lon": 39.61322, "cum": 7740.4, "yaw": -136.7, "ty": -90.5, "c": "mahmoud12"}, {"n": 131, "lat": 24.46162, "lon": 39.62105, "cum": 8615.1, "yaw": 76.3, "ty": 1.8, "c": "mahmoud12"}, {"n": 132, "lat": 24.46192, "lon": 39.62138, "cum": 8661.7, "yaw": 73.9, "ty": -0.1, "c": "mahmoud12"}, {"n": 133, "lat": 24.46245, "lon": 39.62198, "cum": 8746.6, "yaw": 71.9, "ty": 2.2, "c": "mahmoud12"}];
+const HI = n => 'img/' + String(n).padStart(3,'0') + '.jpg';
+const LO = n => 'low/' + String(n).padStart(3,'0') + '.jpg';
+const SEC_PER_STOP = 3.6;      // constant driving speed between stops
+
+const stage = document.getElementById('stage');
+const canv = [document.getElementById('cA'), document.getElementById('cB')];
+const ctx = canv.map(c => c.getContext('2d', {alpha:false}));
+let front = 0;
+
+const cache = {};
+function slot(n){
+  if (!cache[n]) {
+    const lo = new Image(), hi = new Image();
+    lo.src = LO(n); hi.src = HI(n);
+    cache[n] = {lo, hi};
+  }
+  return cache[n];
+}
+function imgFor(n){
+  const s = cache[n];
+  if (!s) return null;
+  if (s.hi.complete && s.hi.naturalWidth) return s.hi;
+  if (s.lo.complete && s.lo.naturalWidth) return s.lo;
+  return null;
+}
+
+let pos = 0;            // float position along the route
+let yaw = 0, pitch = 1; // degrees: level with the street
+let dragging = false, dragMoved = 0, lx = 0, ly = 0;
+let moving = 0;         // -1 / 0 / +1 (legacy)
+let speed = 0;          // m/s, continuous driving
+const VFOV = 52, LAT_TOP = 90, LAT_BOT = -25;
+const PITCH_MIN_LOOK = -25;
+
+function resize(){
+  const cw = Math.max(1, canv[0].clientWidth), ch = Math.max(1, canv[0].clientHeight);
+  const budget = Math.min(1, Math.sqrt(1300000 / (cw * ch)));   // keep the surface light on weak phones
+  const dpr = Math.min(window.devicePixelRatio || 1, 2, budget);
+  canv.forEach(c => { c.width = Math.round(c.clientWidth*dpr); c.height = Math.round(c.clientHeight*dpr); });
+  paint();
+}
+function hfovFor(c){ return 2*Math.atan(Math.tan(VFOV*Math.PI/360) * (c.width/c.height)) * 180/Math.PI; }
+function clampPitch(){ const minP = PITCH_MIN_LOOK + VFOV/2; if (pitch < minP) pitch = minP; if (pitch > 35) pitch = 35; }
+
+function paintStop(c, g, n, zoom, shx, shy){
+  const img = imgFor(n);
+  const W = c.width, H = c.height;
+  if (!img) return false;
+  if (zoom !== 1 || shx || shy){ g.save(); g.translate(W/2 + (shx||0), H/2 + (shy||0)); g.scale(zoom, zoom); g.translate(-W/2, -H/2); }
+  const latTop = Math.min(LAT_TOP, pitch + VFOV/2), latBot = Math.max(LAT_BOT, pitch - VFOV/2);
+  const span = LAT_TOP - LAT_BOT;
+  const sy = (LAT_TOP - latTop)/span * img.height;
+  const sh = (latTop - latBot)/span * img.height;
+  const HFOV = hfovFor(c);
+  const f = (W/2)/Math.tan(HFOV*Math.PI/360);
+  const strip = Math.max(2, Math.round(W/240));
+  for (let x = 0; x < W; x += strip){
+    const ang = yaw + Math.atan((x + strip/2 - W/2)/f)*180/Math.PI;
+    let lon = ((ang % 360) + 360) % 360;
+    const sx = lon/360 * img.width;
+    const sw = Math.max(1.2, strip * img.width/360 * (180/Math.PI)/f * 1.25);
+    if (sx + sw <= img.width){
+      g.drawImage(img, sx, sy, sw, sh, x, 0, strip + 0.6, H);
+    } else {
+      const w1 = img.width - sx;
+      g.drawImage(img, sx, sy, w1, sh, x, 0, strip*w1/sw + 0.6, H);
+      g.drawImage(img, 0, sy, sw - w1, sh, x + strip*w1/sw, 0, strip*(1 - w1/sw) + 0.6, H);
+    }
+  }
+  if (zoom !== 1 || shx || shy) g.restore();
+  return true;
+}
+
+function paint(){
+  const i0 = Math.min(STOPS.length-1, Math.floor(pos));
+  const frac = pos - i0;
+  const g = ctx[front];
+  const W = canv[front].width, H = canv[front].height;
+  // faster transition as speed rises: the crossfade window shrinks
+  const bs = 0.55 + 0.24*Math.min(1, speed/15);
+  const blend = Math.max(0, Math.min(1, (frac - bs)/(1 - bs)));
+  // camera shake: 0 at standstill, up to ~2.6 px at speed
+  const amp = 2.6 * Math.min(1, speed/12);
+  const shx = shX*amp, shy = shY*amp*0.7;
+  g.fillStyle = '#0b0b0d'; g.fillRect(0,0,W,H);
+  paintStop(canv[front], g, STOPS[i0].n, 1 + 0.06*blend, shx, shy);
+  const back = 1 - front;
+  if (blend > 0 && i0 + 1 < STOPS.length){
+    const g2 = ctx[back];
+    g2.fillStyle = '#0b0b0d'; g2.fillRect(0,0,canv[back].width,canv[back].height);
+    paintStop(canv[back], g2, STOPS[i0+1].n, 1.06 - 0.06*blend, shx, shy);
+    canv[back].style.opacity = blend.toFixed(2);
+  } else {
+    canv[back].style.opacity = 0;
+  }
+  canv[front].style.opacity = 1;
+  if (speed > 10.5) speedLines(g, W, H, Math.min(1, (speed - 10.5)/4.5));
+  drawMap();
+  updateHud();
+}
+
+// light radial streaks above ~40 km/h; a dozen strokes, cheap on weak phones
+function speedLines(g, W, H, k){
+  g.save();
+  g.strokeStyle = 'rgba(255,255,255,' + (0.16 + 0.26*k).toFixed(2) + ')';
+  g.lineWidth = Math.max(1.6, W/500);
+  g.beginPath();
+  for (let i = 0; i < 12; i++){
+    const side = i % 2 ? 1 : -1;
+    const y = ((i*97 + Math.floor(tNow*900)) % H);
+    const x0 = side < 0 ? 0 : W;
+    const len = (0.07 + 0.13*((i*37 % 11)/11)) * W * k;
+    const y2 = y + (y - H/2) * 0.18;
+    g.moveTo(x0, y);
+    g.lineTo(x0 - side*len, y2);
+  }
+  g.stroke();
+  g.restore();
+}
+
+function targetYaw(){
+  const i0 = Math.min(STOPS.length-1, Math.floor(pos));
+  const frac = pos - i0;
+  const a = STOPS[i0], b = STOPS[Math.min(STOPS.length-1, i0+1)];
+  const y0 = (a.ty !== undefined ? a.ty : a.yaw), y1 = (b.ty !== undefined ? b.ty : b.yaw);
+  let d = ((y1 - y0 + 540) % 360) - 180;
+  return y0 + d*frac;
+}
+
+let last = 0, audioReady = false, tNow = 0;
+let shT = 0, shTx = 0, shTy = 0, shX = 0, shY = 0;
+const eng = document.getElementById('engine');
+const wind = document.getElementById('wind');
+const spNum = document.getElementById('spNum');
+const spArc = document.getElementById('spArc');
+function frame(t){
+  const dt = last ? Math.min(0.1, (t - last)/1000) : 0;
+  last = t; tNow = t/1000;
+  shT -= dt;
+  if (shT <= 0){ shT = 0.07 + Math.random()*0.06; shTx = Math.random()*2-1; shTy = Math.random()*2-1; }
+  const ks = Math.min(1, dt*16);
+  shX += (shTx - shX)*ks; shY += (shTy - shY)*ks;
+  if (started && !finished && speed > 0.3) elapsed += dt;
+  // continuous driving model
+  const ACC = 5.0, FRIC = 2.6, BRK = 14.0, VMAX = 15.0;
+  if (brakeDown) speed = Math.max(0, speed - BRK*dt);
+  else if (gasDown) speed = Math.min(VMAX, speed + ACC*dt);
+  else speed = Math.max(0, speed - FRIC*dt);
+  if (steerHeld > 0) steerHeld -= dt;
+  if (speed > 0.02){
+    const before = Math.floor(pos);
+    pos += speed * dt / 46.0;
+    if (pos < 0) pos = 0;
+    if (pos > STOPS.length - 1.0001){ pos = STOPS.length - 1.0001; speed = 0; }
+    if (Math.floor(pos) !== before){
+      slot(STOPS[Math.min(STOPS.length-1, Math.floor(pos)+1)].n);
+      slot(STOPS[Math.min(STOPS.length-1, Math.floor(pos)+2)].n);
+    }
+    if (steerHeld <= 0 && !dragging){
+      const ty = targetYaw();
+      let d = ((ty - yaw + 540) % 360) - 180;
+      yaw = (yaw + d*Math.min(1, dt*2.5) + 360) % 360;
+    }
+    paint();
+  }
+  // wheel springs back to centre when released
+  if (!wDrag && Math.abs(wheelAngle) > 0.5){
+    wheelAngle *= Math.max(0, 1 - dt*4);
+    wheelEl.style.transform = 'rotate(' + wheelAngle.toFixed(1) + 'deg)';
+  }
+  if (spNum){
+    spNum.textContent = Math.round(speed*3.6);
+    spArc.setAttribute('stroke-dasharray', (198*Math.min(1, speed/15)).toFixed(1) + ' 264');
+    spArc.setAttribute('stroke', speed > 11.1 ? '#ff9f43' : '#2ea8ff');
+  }
+  if (started && !finished){
+    STATIONS.forEach(st => { if (!st.done && Math.abs(st.idx - pos) <= 0.45) collect(st); });
+    refreshHud();
+  }
+  updateBadge();
+  if (wind && audioReady){
+    const wt = speed > 1 ? Math.min(0.55, 0.06 + 0.5*(speed/15)) : 0;
+    wind.volume = Math.min(1, wind.volume + (wt - wind.volume) * Math.min(1, dt*3));
+    wind.playbackRate = 0.85 + 0.4*Math.min(1, speed/15);
+    if (wt && wind.paused) wind.play().catch(()=>{});
+    if (!wt && !wind.paused && wind.volume < 0.02) { wind.pause(); wind.volume = 0; }
+  }
+  if (eng && audioReady){
+    const spd = speed > 0.4 ? Math.min(1, speed/10) : 0;
+    const tgt = spd ? 0.42 : 0;
+    eng.volume = Math.min(1, eng.volume + (tgt - eng.volume) * Math.min(1, dt*4));
+    eng.playbackRate = 0.8 + 0.6*Math.min(1, speed/15);
+    if (spd && eng.paused) eng.play().catch(()=>{});
+    if (!spd && !eng.paused && eng.volume < 0.02) { eng.pause(); eng.volume = 0; }
+  }
+  requestAnimationFrame(frame);
+}
+
+function drawMap(){
+  const m = document.getElementById('map'), g = m.getContext('2d');
+  const W = m.width, H = m.height;
+  g.clearRect(0,0,W,H);
+  const lats = STOPS.map(s=>s.lat), lons = STOPS.map(s=>s.lon);
+  const la0 = Math.min(...lats), la1 = Math.max(...lats), lo0 = Math.min(...lons), lo1 = Math.max(...lons);
+  const pad = 18, k = Math.min((W-2*pad)/Math.max(1e-6,lo1-lo0), (H-2*pad)/Math.max(1e-6,la1-la0));
+  const px = lo => pad + (lo-lo0)*k + (W-2*pad-(lo1-lo0)*k)/2;
+  const py = la => H - pad - (la-la0)*k - (H-2*pad-(la1-la0)*k)/2;
+  g.fillStyle = 'rgba(212,175,55,.28)'; g.strokeStyle = 'rgba(212,175,55,.8)'; g.lineWidth = 1.5;
+  const hx = px(39.6076), hy = py(24.4698), hw = px(39.6140)-px(39.6076), hh = py(24.4654)-py(24.4698);
+  g.fillRect(hx,hy,hw,hh); g.strokeRect(hx,hy,hw,hh);
+  g.fillStyle = 'rgba(212,175,55,.95)'; g.font = 'bold 11px system-ui';
+  g.fillText('الحرم', hx + hw/2 - 12, hy + hh/2 + 3);
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2.5; g.beginPath();
+  STOPS.forEach((s,i) => { const x = px(s.lon), y = py(s.lat); i ? g.lineTo(x,y) : g.moveTo(x,y); });
+  g.stroke();
+  STATIONS.forEach(st => {
+    if (st.done) return;
+    const s2 = STOPS[st.idx];
+    const x = px(s2.lon), y = py(s2.lat);
+    g.beginPath(); g.moveTo(x, y-7); g.lineTo(x+6, y); g.lineTo(x, y+7); g.lineTo(x-6, y); g.closePath();
+    g.fillStyle = '#ffd24a'; g.fill(); g.strokeStyle = '#7a5a00'; g.lineWidth = 1.2; g.stroke();
+  });
+  const i0 = Math.min(STOPS.length-1, Math.round(pos)), cur = STOPS[i0];
+  g.fillStyle = '#2ea8ff'; g.beginPath(); g.arc(px(cur.lon), py(cur.lat), 5.5, 0, 7); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.stroke();
+}
+
+function updateHud(){
+  const i0 = Math.min(STOPS.length-1, Math.round(pos));
+  document.getElementById('counter').textContent =
+    (i0+1) + ' / ' + STOPS.length + '  ·  ' + Math.round(STOPS[i0].cum) + ' m';
+  document.getElementById('crPhotog').textContent = '@' + STOPS[i0].c + ' (Mapillary)';
+  document.getElementById('crStop').textContent =
+    'اللقطة ' + (i0+1) + ' من ' + STOPS.length + ' — ' + STOPS[i0].lat + ', ' + STOPS[i0].lon;
+}
+
+
+// ---------------- game layer ----------------
+const DEMO = (new URLSearchParams(location.search)).has('demo');
+const STATION_IDX = (DEMO ? [5, 10, 15] : [5, 19, 33, 47, 61, 75, 88, 101, 115, 128]).filter(i => i < STOPS.length);
+const STATIONS = STATION_IDX.map((si, k) => ({ k: k+1, idx: si, done: false }));
+const PER_STATION = 10, TARGET_SEC = 180, BONUS_PER_SEC = 2;
+let started = false, elapsed = 0, basePoints = 0, finished = false;
+const collected = new Set();
+
+function fmt(t){
+  const m = Math.floor(t/60), sec = Math.floor(t%60);
+  return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+}
+function refreshHud(){
+  document.getElementById('timer').textContent = fmt(elapsed);
+  document.getElementById('score').textContent = (basePoints) + ' نقطة';
+  const left = STATIONS.length - collected.size;
+  document.getElementById('score').textContent = basePoints + ' نقطة · ' + left + ' محطة';
+}
+let actx = null;
+function beep(freq, dur){
+  try{
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.35, actx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur + 0.02);
+  }catch(e){}
+}
+function collect(st){
+  st.done = true; collected.add(st.k);
+  basePoints += PER_STATION;
+  beep(880, 0.12); setTimeout(()=>beep(1320, 0.14), 110);
+  refreshHud(); drawMap();
+  if (collected.size === STATIONS.length) finish();
+}
+function finish(){
+  finished = true; moving = 0;
+  const bonus = Math.max(0, Math.round((TARGET_SEC - elapsed) * BONUS_PER_SEC));
+  document.getElementById('rStations').textContent = collected.size + ' / ' + STATIONS.length;
+  document.getElementById('rTime').textContent = fmt(elapsed);
+  document.getElementById('rBase').textContent = basePoints;
+  document.getElementById('rBonus').textContent = bonus;
+  document.getElementById('rTotal').textContent = basePoints + bonus;
+  document.getElementById('result').style.display = 'flex';
+  beep(660, 0.15); setTimeout(()=>beep(990, 0.2), 150);
+}
+function resetGame(){
+  STATIONS.forEach(s => s.done = false);
+  collected.clear(); basePoints = 0; elapsed = 0; finished = false;
+  pos = 0; yaw = STOPS[0].yaw || 0; pitch = 1; moving = 0; speed = 0;
+  document.getElementById('result').style.display = 'none';
+  refreshHud(); drawMap(); paint();
+}
+function updateBadge(){
+  if (finished) { document.getElementById('badge').style.display = 'none'; return; }
+  let best = null, bd = 1e9;
+  STATIONS.forEach(s => { if (!s.done){ const d = Math.abs(s.idx - pos); if (d < bd){ bd = d; best = s; } } });
+  const el = document.getElementById('badge');
+  if (best && bd <= 5){
+    el.style.display = 'flex';
+    document.getElementById('badgeTxt').textContent = 'محطة ' + best.k + ' · ' + Math.round(bd * 46) + ' م';
+  } else el.style.display = 'none';
+}
+
+window.__state = () => ({ pos: +pos.toFixed(2), speed: +speed.toFixed(2), collected: collected.size,
+  total: STATIONS.length, finished, elapsed: +elapsed.toFixed(1), started });
+// ---- gestures ----
+stage.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; dragMoved = 0; startAudio(); });
+stage.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const dx = e.clientX - lx, dy = e.clientY - ly;
+  lx = e.clientX; ly = e.clientY; dragMoved += Math.abs(dx) + Math.abs(dy);
+  const c = canv[front];
+  yaw = (yaw + dx * (hfovFor(c)/c.clientWidth) + 360) % 360;
+  pitch = pitch - dy * (VFOV/c.clientHeight);
+  clampPitch(); paint();
+});
+stage.addEventListener('pointerup', () => { dragging = false; });
+stage.addEventListener('pointercancel', () => { dragging = false; });
+
+function hold(btn, dir){
+  if (!btn) return;
+  const on = e => { e.preventDefault(); moving = dir; btn.classList.add('on'); startAudio(); };
+  const off = () => { if (moving === dir) moving = 0; btn.classList.remove('on'); };
+  btn.addEventListener('pointerdown', on);
+  btn.addEventListener('pointerup', off);
+  btn.addEventListener('pointercancel', off);
+  btn.addEventListener('pointerleave', off);
+}
+// ---- pedals + steering wheel ----
+let gasDown = false, brakeDown = false, wheelAngle = 0, steerHeld = 0;
+const gasEl = document.getElementById('gas'), brakeEl = document.getElementById('brake'), wheelEl = document.getElementById('wheel');
+function pedal(el, set){
+  const on = e => { e.preventDefault(); set(true); el.classList.add('on'); startAudio(); };
+  const off = () => { set(false); el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('pointerleave', off);
+}
+pedal(gasEl, v => gasDown = v);
+pedal(brakeEl, v => brakeDown = v);
+let wDrag = false, wx = 0;
+document.getElementById('wheelWrap').addEventListener('pointerdown', e => { wDrag = true; wx = e.clientX; startAudio(); });
+window.addEventListener('pointermove', e => {
+  if (!wDrag) return;
+  const dx = e.clientX - wx; wx = e.clientX;
+  wheelAngle = Math.max(-110, Math.min(110, wheelAngle + dx*0.9));
+  yaw = (yaw + dx*0.35 + 360) % 360;
+  steerHeld = 1.4;
+  wheelEl.style.transform = 'rotate(' + wheelAngle + 'deg)';
+  paint();
+});
+window.addEventListener('pointerup', () => { wDrag = false; });
+
+function startAudio(){
+  if (!eng || audioReady) return;
+  audioReady = true;
+  eng.volume = 0;
+  eng.play().catch(()=>{});
+}
+
+document.getElementById('btnView').onclick = () => {
+  const ext = document.body.classList.toggle('ext');
+  document.getElementById('btnView').style.opacity = ext ? .55 : 1;
+};
+document.getElementById('btnStart').onclick = () => {
+  document.getElementById('start').style.display = 'none';
+  started = true; startAudio(); refreshHud();
+};
+document.getElementById('btnAgain').onclick = () => { resetGame(); };
+document.getElementById('btnCredits').onclick = () => { document.getElementById('credits').style.display = 'block'; };
+document.getElementById('btnCloseCredits').onclick = () => { document.getElementById('credits').style.display = 'none'; };
+window.addEventListener('resize', resize);
+
+// ---- boot ----
+pos = Math.max(0, Math.min(STOPS.length-1, parseInt((new URLSearchParams(location.search)).get('i')||'0',10)));
+yaw = (STOPS[Math.floor(pos)].yaw || 0);
+slot(STOPS[Math.floor(pos)].n);
+slot(STOPS[Math.min(STOPS.length-1, Math.floor(pos)+1)].n);
+function boot(){
+  refreshHud(); drawMap();
+  if ((new URLSearchParams(location.search)).has('i')){
+    document.getElementById('start').style.display = 'none'; started = true;
+  }
+  document.getElementById('load').style.opacity = 0;
+  setTimeout(()=>document.getElementById('load').style.display='none', 420);
+  resize();
+  requestAnimationFrame(frame);
+  if ((new URLSearchParams(location.search)).has('perf')){
+    const t0 = performance.now(); for (let k=0;k<120;k++){ yaw += 3; paint(); }
+    document.title = 'PERF ' + ((performance.now()-t0)/120).toFixed(2) + 'ms/frame @' + canv[front].width + 'x' + canv[front].height;
+  }
+}
+const first = cache[STOPS[Math.floor(pos)].n];
+if (first.lo.complete) boot(); else first.lo.onload = boot;
+setTimeout(()=>{ if (document.getElementById('load').style.display!=='none') boot(); }, 6000);
+</script>
+<audio id="engine" src="engine.mp3" loop preload="auto"></audio>
+<audio id="wind" src="wind.mp3" loop preload="auto"></audio>
+</body>
+</html>
